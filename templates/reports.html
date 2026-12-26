@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+
+{% block title %}Security Reports{% endblock %}
+{% block page_title %}Security Reports &amp; Documentation{% endblock %}
+{% block page_subtitle %}Generate and export executive security assessments in PDF, HTML, and CSV formats{% endblock %}
+
+{% block content %}
+<div class="grid-2" style="margin-bottom: 28px;">
+    <!-- Report Generator Hub -->
+    <div class="card">
+        <div class="card-header">
+            <div class="card-title">
+                <i class="fa-solid fa-file-shield" style="color: var(--accent-blue);"></i> Report Generator
+            </div>
+            <span class="badge badge-info">Multi-Format</span>
+        </div>
+        <form action="{{ url_for('download_report_dispatcher') }}" method="GET" target="_blank">
+            <div class="form-group">
+                <label class="form-label">Select Completed Assessment Scan</label>
+                <select name="scan_id" class="form-control" required>
+                    {% if scans %}
+                        {% for s in scans %}
+                            <option value="{{ s.id }}">Scan #{{ s.id }} — {{ s.target }} (Score: {{ s.health_score }}/100, {{ s.total_vulns }} findings, {{ s.start_time }})</option>
+                        {% endfor %}
+                    {% else %}
+                        <option value="" disabled selected>No completed scans available</option>
+                    {% endif %}
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Report Export Format</label>
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 8px;">
+                    <label style="background: var(--bg-card); border: 1px solid var(--border-color); padding: 14px; border-radius: 8px; cursor: pointer; text-align: center;">
+                        <input type="radio" name="fmt" value="pdf" checked style="margin-bottom: 6px;"><br/>
+                        <i class="fa-solid fa-file-pdf" style="color: #ef4444; font-size: 22px; margin-bottom: 4px;"></i>
+                        <div style="font-size: 13px; font-weight: 600;">PDF Document</div>
+                        <div style="font-size: 11px; color: var(--text-muted);">Formal Executive &amp; Tech</div>
+                    </label>
+
+                    <label style="background: var(--bg-card); border: 1px solid var(--border-color); padding: 14px; border-radius: 8px; cursor: pointer; text-align: center;">
+                        <input type="radio" name="fmt" value="html" style="margin-bottom: 6px;"><br/>
+                        <i class="fa-solid fa-file-code" style="color: var(--accent-blue); font-size: 22px; margin-bottom: 4px;"></i>
+                        <div style="font-size: 13px; font-weight: 600;">HTML Web</div>
+                        <div style="font-size: 11px; color: var(--text-muted);">Printable &amp; Interactive</div>
+                    </label>
+
+                    <label style="background: var(--bg-card); border: 1px solid var(--border-color); padding: 14px; border-radius: 8px; cursor: pointer; text-align: center;">
+                        <input type="radio" name="fmt" value="csv" style="margin-bottom: 6px;"><br/>
+                        <i class="fa-solid fa-file-csv" style="color: var(--accent-green); font-size: 22px; margin-bottom: 4px;"></i>
+                        <div style="font-size: 13px; font-weight: 600;">CSV Spreadsheet</div>
+                        <div style="font-size: 11px; color: var(--text-muted);">Excel / SIEM Ingest</div>
+                    </label>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 10px;" {% if not scans %}disabled{% endif %}>
+                <i class="fa-solid fa-download"></i> Generate &amp; Download Report
+            </button>
+        </form>
+    </div>
+
+    <!-- Executive Report Features Overview -->
+    <div class="card">
+        <div class="card-header">
+            <div class="card-title">
+                <i class="fa-solid fa-certificate" style="color: var(--accent-green);"></i> Included Report Sections
+            </div>
+        </div>
+        <div style="font-size: 13px; color: var(--text-secondary); line-height: 1.8;">
+            <p><i class="fa-solid fa-circle-check" style="color: var(--accent-green); margin-right: 8px;"></i> <strong>Executive Summary:</strong> Security Health Score (0-100), overall rating, and metric highlights.</p>
+            <p><i class="fa-solid fa-circle-check" style="color: var(--accent-green); margin-right: 8px;"></i> <strong>Asset Topology:</strong> Active discovered hosts, round-trip latency, and OS guesses.</p>
+            <p><i class="fa-solid fa-circle-check" style="color: var(--accent-green); margin-right: 8px;"></i> <strong>Attack Surface Inventory:</strong> All exposed ports, protocols, and service banners.</p>
+            <p><i class="fa-solid fa-circle-check" style="color: var(--accent-green); margin-right: 8px;"></i> <strong>Vulnerability Matrix:</strong> Classified into Critical, High, Medium, Low, and Info with CVSS scores and CVE IDs.</p>
+            <p><i class="fa-solid fa-circle-check" style="color: var(--accent-green); margin-right: 8px;"></i> <strong>Actionable Remediation:</strong> Practical commands, configuration examples, and step-by-step guidance for system administrators.</p>
+        </div>
+    </div>
+</div>
+
+<!-- Historical Reports Table -->
+<div class="card">
+    <div class="card-header">
+        <div class="card-title">
+            <i class="fa-solid fa-clock-rotate-left" style="color: var(--accent-cyan);"></i> Available Assessment Reports
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Scan ID</th>
+                    <th>Target Network</th>
+                    <th>Health Score</th>
+                    <th>Findings</th>
+                    <th>Generated Date</th>
+                    <th>Export Formats</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if scans %}
+                    {% for s in scans %}
+                        <tr>
+                            <td><strong style="color: var(--accent-blue);">#{{ s.id }}</strong></td>
+                            <td><strong>{{ s.target }}</strong></td>
+                            <td>
+                                <strong style="color: {% if s.health_score >= 75 %}var(--accent-green){% elif s.health_score >= 50 %}var(--accent-yellow){% else %}var(--accent-red){% endif %};">
+                                    {{ s.health_score }}/100 ({{ s.score_category }})
+                                </strong>
+                            </td>
+                            <td>{{ s.total_vulns }} total ({{ s.critical_count }} Crit, {{ s.high_count }} High)</td>
+                            <td style="font-size: 11px; color: var(--text-muted);">{{ s.end_time or s.start_time }}</td>
+                            <td>
+                                <div style="display: flex; gap: 8px;">
+                                    <a href="{{ url_for('download_report_route', scan_id=s.id, fmt='pdf') }}" class="btn btn-secondary btn-sm" style="color: #ef4444;" title="PDF">
+                                        <i class="fa-solid fa-file-pdf"></i> PDF
+                                    </a>
+                                    <a href="{{ url_for('download_report_route', scan_id=s.id, fmt='html') }}" target="_blank" class="btn btn-secondary btn-sm" style="color: var(--accent-blue);" title="HTML">
+                                        <i class="fa-solid fa-file-code"></i> HTML
+                                    </a>
+                                    <a href="{{ url_for('download_report_route', scan_id=s.id, fmt='csv') }}" class="btn btn-secondary btn-sm" style="color: var(--accent-green);" title="CSV">
+                                        <i class="fa-solid fa-file-csv"></i> CSV
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 40px;">
+                            No completed scans to generate reports from yet.
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

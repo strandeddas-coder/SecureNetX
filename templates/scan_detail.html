@@ -1,0 +1,277 @@
+{% extends "base.html" %}
+
+{% block title %}Scan #{{ scan.id }} Details{% endblock %}
+{% block page_title %}Assessment Details: {{ scan.target }}{% endblock %}
+{% block page_subtitle %}In-depth network topology, port detection, and defensive remediation intelligence{% endblock %}
+
+{% block content %}
+<!-- Top Action Bar & Report Downloads -->
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 14px;">
+    <div>
+        <a href="{{ url_for('scans_page') }}" class="btn btn-secondary btn-sm">
+            <i class="fa-solid fa-arrow-left"></i> Back to Scans
+        </a>
+    </div>
+    <div style="display: flex; gap: 10px;">
+        <a href="{{ url_for('download_report_route', scan_id=scan.id, fmt='pdf') }}" class="btn btn-primary btn-sm">
+            <i class="fa-solid fa-file-pdf"></i> Download PDF Report
+        </a>
+        <a href="{{ url_for('download_report_route', scan_id=scan.id, fmt='html') }}" target="_blank" class="btn btn-secondary btn-sm">
+            <i class="fa-solid fa-arrow-up-right-from-square"></i> Standalone HTML / Print
+        </a>
+        <a href="{{ url_for('download_report_route', scan_id=scan.id, fmt='csv') }}" class="btn btn-secondary btn-sm">
+            <i class="fa-solid fa-file-csv"></i> Export CSV
+        </a>
+    </div>
+</div>
+
+<!-- Baseline Comparison Banner if available -->
+{% if scan.comparison_notes %}
+<div class="card" style="background: rgba(56, 189, 248, 0.08); border-left: 4px solid var(--accent-blue); padding: 14px 20px; margin-bottom: 24px;">
+    <div style="display: flex; align-items: center; gap: 10px;">
+        <i class="fa-solid fa-code-compare" style="color: var(--accent-blue); font-size: 18px;"></i>
+        <div>
+            <strong style="color: var(--text-primary); font-size: 13px;">Baseline Vulnerability Tracking:</strong>
+            <span style="color: var(--text-secondary); font-size: 13px; margin-left: 6px;">{{ scan.comparison_notes }}</span>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Executive Summary & Score Overview -->
+<div class="grid-2">
+    <!-- Health Score Breakdown -->
+    <div class="card health-score-card">
+        <div class="gauge-circle" style="border-color: {{ health_info.status_color }}; box-shadow: 0 0 25px {{ health_info.status_color }}35;">
+            <span class="gauge-score" style="color: {{ health_info.status_color }};">{{ scan.health_score }}</span>
+            <span class="gauge-max">HEALTH SCORE</span>
+        </div>
+        <div class="health-details">
+            <h3>Status: <span style="color: {{ health_info.status_color }};">{{ scan.score_category }}</span></h3>
+            <p>{{ health_info.summary }}</p>
+            <div style="font-size: 12px; color: var(--text-muted); line-height: 1.6;">
+                • Critical Deductions: -{{ health_info.breakdown.critical_deduction }} pts<br/>
+                • High Risk Deductions: -{{ health_info.breakdown.high_deduction }} pts<br/>
+                • Port Exposure Penalty: -{{ health_info.breakdown.port_exposure_deduction }} pts<br/>
+                • Risky Plaintext Protocol Penalty: -{{ health_info.breakdown.risky_service_deduction }} pts
+            </div>
+        </div>
+    </div>
+
+    <!-- Scan Metadata Card -->
+    <div class="card">
+        <div class="card-header">
+            <div class="card-title">
+                <i class="fa-solid fa-circle-info" style="color: var(--accent-cyan);"></i> Assessment Parameters
+            </div>
+            <span class="badge badge-info">{{ scan.profile | upper }} PROFILE</span>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; font-size: 13px;">
+            <div>
+                <span style="color: var(--text-muted); display: block; font-size: 11px;">TARGET</span>
+                <strong>{{ scan.target }}</strong>
+            </div>
+            <div>
+                <span style="color: var(--text-muted); display: block; font-size: 11px;">TRIGGERED BY</span>
+                <strong>{{ scan.triggered_by }} ({{ scan.scan_type }})</strong>
+            </div>
+            <div>
+                <span style="color: var(--text-muted); display: block; font-size: 11px;">START TIME</span>
+                <strong>{{ scan.start_time or 'N/A' }}</strong>
+            </div>
+            <div>
+                <span style="color: var(--text-muted); display: block; font-size: 11px;">DURATION</span>
+                <strong>{{ "%.2f" | format(scan.duration_seconds or 0) }} seconds</strong>
+            </div>
+            <div>
+                <span style="color: var(--text-muted); display: block; font-size: 11px;">DISCOVERED HOSTS</span>
+                <strong style="color: var(--accent-blue);">{{ hosts | length }}</strong>
+            </div>
+            <div>
+                <span style="color: var(--text-muted); display: block; font-size: 11px;">EXPOSED PORTS</span>
+                <strong style="color: var(--accent-orange);">{{ services | length }}</strong>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Discovered Hosts Section -->
+<div class="card" style="margin-bottom: 24px;">
+    <div class="card-header">
+        <div class="card-title">
+            <i class="fa-solid fa-desktop" style="color: var(--accent-blue);"></i> Active Network Hosts ({{ hosts | length }})
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>IP Address</th>
+                    <th>Hostname</th>
+                    <th>Operating System Heuristic</th>
+                    <th>Latency</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if hosts %}
+                    {% for h in hosts %}
+                        <tr>
+                            <td><strong style="color: var(--accent-blue);">{{ h.ip_address }}</strong></td>
+                            <td>{{ h.hostname or h.ip_address }}</td>
+                            <td><span class="badge badge-info">{{ h.os_guess }}</span></td>
+                            <td>{{ "%.1f" | format(h.latency_ms or 0) }} ms</td>
+                            <td><span class="badge badge-success"><i class="fa-solid fa-circle"></i> ONLINE</span></td>
+                        </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 20px;">
+                            No active hosts reached during this scan.
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Discovered Open Ports & Services Section -->
+<div class="card" style="margin-bottom: 24px;">
+    <div class="card-header">
+        <div class="card-title">
+            <i class="fa-solid fa-door-open" style="color: var(--accent-purple);"></i> Exposed Ports &amp; Detected Services ({{ services | length }})
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Target IP</th>
+                    <th>Port</th>
+                    <th>Protocol</th>
+                    <th>Identified Service</th>
+                    <th>Service Banner / Response</th>
+                    <th>Risk Classification</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if services %}
+                    {% for s in services %}
+                        <tr>
+                            <td>{{ s.ip_address }}</td>
+                            <td><strong style="color: var(--accent-blue); font-family: var(--font-mono);">{{ s.port }}</strong></td>
+                            <td><span class="badge badge-info">{{ s.protocol | upper }}</span></td>
+                            <td><strong>{{ s.service_name }}</strong></td>
+                            <td style="font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                                {{ s.banner or 'None received' }}
+                            </td>
+                            <td>
+                                {% if s.is_risky %}
+                                    <span class="badge badge-critical"><i class="fa-solid fa-triangle-exclamation"></i> Risky Service</span>
+                                {% else %}
+                                    <span class="badge badge-success"><i class="fa-solid fa-shield"></i> Standard</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 20px;">
+                            No open ports detected.
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Detailed Vulnerability Findings & Remediation Engine Section -->
+<div class="card">
+    <div class="card-header">
+        <div class="card-title">
+            <i class="fa-solid fa-shield-halved" style="color: var(--accent-red);"></i> Security Findings &amp; Actionable Remediation ({{ vulnerabilities | length }})
+        </div>
+        <div style="font-size: 12px; color: var(--text-muted);">
+            Ranked by Risk Severity
+        </div>
+    </div>
+
+    {% if vulnerabilities %}
+        {% for v in vulnerabilities %}
+            <div class="vuln-item" style="border-left: 4px solid {% if v.severity == 'Critical' %}var(--accent-red){% elif v.severity == 'High' %}var(--accent-orange){% elif v.severity == 'Medium' %}var(--accent-yellow){% elif v.severity == 'Low' %}var(--accent-blue){% else %}var(--text-muted){% endif %};">
+                <div class="vuln-header">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span class="badge badge-{{ v.severity | lower }}">{{ v.severity }}</span>
+                        <strong class="vuln-title">{{ v.title }}</strong>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <span style="font-size: 11px; color: var(--text-muted);">CVSS: <strong style="color: var(--text-primary);">{{ v.cvss_score }}</strong></span>
+                        {% if v.cve_id and v.cve_id != 'N/A' %}
+                            <span class="badge badge-info">{{ v.cve_id }}</span>
+                        {% endif %}
+                        <form action="{{ url_for('update_vuln_status_route', vuln_id=v.id) }}" method="POST" style="display: inline;">
+                            <input type="hidden" name="return_url" value="{{ request.url }}">
+                            <select name="status" onchange="this.form.submit()" class="form-control" style="padding: 3px 8px; font-size: 11px; width: auto; display: inline-block;">
+                                <option value="Open" {% if v.status == 'Open' %}selected{% endif %}>Open</option>
+                                <option value="In Progress" {% if v.status == 'In Progress' %}selected{% endif %}>In Progress</option>
+                                <option value="Fixed" {% if v.status == 'Fixed' %}selected{% endif %}>Fixed</option>
+                                <option value="False Positive" {% if v.status == 'False Positive' %}selected{% endif %}>False Positive</option>
+                            </select>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="vuln-target">
+                    <i class="fa-solid fa-crosshairs"></i> Target: {{ v.ip_address }}:{{ v.port }} ({{ v.service_name }})
+                </div>
+
+                <div class="vuln-desc">
+                    {{ v.description }}
+                </div>
+
+                <div class="recom-box">
+                    <strong><i class="fa-solid fa-lightbulb" style="color: var(--accent-yellow); margin-right: 6px;"></i> Defensive Recommendation:</strong>
+                    {{ v.recommendation }}
+
+                    {% if v.remediation_steps %}
+                        <div style="margin-top: 8px; display: flex; justify-content: space-between; align-items: center;">
+                            <span style="font-weight: 600; color: var(--accent-blue);">Step-by-step Technical Fix:</span>
+                            <button type="button" class="copy-btn" onclick="copySnippet(this)"><i class="fa-solid fa-copy"></i> Copy Commands</button>
+                        </div>
+                        <div class="recom-code">{{ v.remediation_steps }}</div>
+                    {% endif %}
+                </div>
+            </div>
+        {% endfor %}
+    {% else %}
+        <div style="text-align: center; padding: 40px; color: var(--text-muted);">
+            <i class="fa-solid fa-circle-check" style="font-size: 40px; color: var(--accent-green); margin-bottom: 12px; display: block;"></i>
+            <strong>Zero Vulnerabilities Detected</strong>
+            <p style="font-size: 13px; margin-top: 4px;">No security weaknesses were flagged for the target hosts under the selected profile.</p>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    function copySnippet(btn) {
+        const codeBlock = btn.parentElement.nextElementSibling;
+        if (codeBlock) {
+            navigator.clipboard.writeText(codeBlock.innerText).then(() => {
+                const origText = btn.innerHTML;
+                btn.innerHTML = '<i class="fa-solid fa-check"></i> Copied!';
+                btn.style.background = '#10b981';
+                btn.style.color = '#fff';
+                setTimeout(() => {
+                    btn.innerHTML = origText;
+                    btn.style.background = '';
+                    btn.style.color = '';
+                }, 2000);
+            });
+        }
+    }
+</script>
+{% endblock %}

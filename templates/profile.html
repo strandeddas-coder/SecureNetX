@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+
+{% block title %}My Profile &amp; Account Settings{% endblock %}
+{% block page_title %}My Profile &amp; Account Settings{% endblock %}
+{% block page_subtitle %}Maintain your personal account credentials, details, and security settings{% endblock %}
+
+{% block content %}
+<div class="grid-2" style="margin-bottom: 28px;">
+    <!-- Profile Information Card -->
+    <div class="card">
+        <div class="card-header">
+            <div class="card-title">
+                <i class="fa-solid fa-id-badge" style="color: var(--accent-blue);"></i> Account Profile
+            </div>
+            <span class="badge {% if user.role == 'admin' %}badge-info{% else %}badge-success{% endif %}">
+                Role: {{ user.role | upper }}
+            </span>
+        </div>
+
+        <form action="{{ url_for('profile_page') }}" method="POST">
+            <input type="hidden" name="action" value="update_info">
+
+            <div class="form-group">
+                <label class="form-label"><i class="fa-solid fa-user"></i> Username</label>
+                <input type="text" class="form-control" value="{{ user.username }}" disabled style="opacity: 0.7; cursor: not-allowed;">
+                <small style="color: var(--text-muted); font-size: 11px;">System username identifier cannot be changed.</small>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label"><i class="fa-solid fa-signature"></i> Full Name</label>
+                <input type="text" name="full_name" class="form-control" value="{{ user.full_name or '' }}" required>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label"><i class="fa-solid fa-envelope"></i> Email Address</label>
+                <input type="email" name="email" class="form-control" value="{{ user.email or '' }}" placeholder="analyst@domain.local">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label"><i class="fa-solid fa-calendar-day"></i> Account Created</label>
+                <input type="text" class="form-control" value="{{ user.created_at }}" disabled style="opacity: 0.7; cursor: not-allowed; font-size: 12px;">
+            </div>
+
+            <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 10px;">
+                <i class="fa-solid fa-floppy-disk"></i> Update Profile Details
+            </button>
+        </form>
+    </div>
+
+    <!-- Security & Password Change Card -->
+    <div class="card">
+        <div class="card-header">
+            <div class="card-title">
+                <i class="fa-solid fa-key" style="color: var(--accent-orange);"></i> Security &amp; Password
+            </div>
+            <span class="badge badge-warning">Credential Hardening</span>
+        </div>
+
+        <form action="{{ url_for('profile_page') }}" method="POST">
+            <input type="hidden" name="action" value="change_password">
+
+            <div class="form-group">
+                <label class="form-label"><i class="fa-solid fa-lock"></i> Current Password</label>
+                <input type="password" name="current_password" class="form-control" placeholder="••••••••" required>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label"><i class="fa-solid fa-shield-keyhole"></i> New Password</label>
+                <input type="password" name="new_password" class="form-control" placeholder="••••••••" required minlength="6">
+                <small style="color: var(--text-muted); font-size: 11px;">Minimum 6 characters recommended</small>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label"><i class="fa-solid fa-circle-check"></i> Confirm New Password</label>
+                <input type="password" name="confirm_password" class="form-control" placeholder="••••••••" required minlength="6">
+            </div>
+
+            <div style="background: rgba(59, 130, 246, 0.08); border-left: 3px solid var(--accent-blue); padding: 12px; border-radius: 4px; font-size: 12px; color: var(--text-secondary); margin-bottom: 20px;">
+                <strong style="color: var(--text-primary);"><i class="fa-solid fa-circle-info"></i> Security Policy:</strong>
+                Passwords are protected using cryptographic PBKDF2 with SHA-256 salt hashing.
+            </div>
+
+            <button type="submit" class="btn btn-secondary" style="width: 100%;">
+                <i class="fa-solid fa-lock"></i> Change Password
+            </button>
+        </form>
+    </div>
+</div>
+{% endblock %}

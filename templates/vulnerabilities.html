@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+
+{% block title %}Vulnerability Remediation Board{% endblock %}
+{% block page_title %}Vulnerability Tracking &amp; Remediation{% endblock %}
+{% block page_subtitle %}Comprehensive lifecycle management: Open &rarr; In Progress &rarr; Fixed{% endblock %}
+
+{% block content %}
+<!-- Quick Stat Summary Row -->
+<div class="grid-4" style="margin-bottom: 24px;">
+    <div class="card stat-card">
+        <div class="stat-info">
+            <p>Open Findings</p>
+            <div class="stat-value" style="color: var(--accent-red);">{{ open_count }}</div>
+            <span style="font-size: 11px; color: var(--accent-red);">Awaiting mitigation</span>
+        </div>
+        <div class="stat-icon icon-red">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+    </div>
+
+    <div class="card stat-card">
+        <div class="stat-info">
+            <p>In Remediation</p>
+            <div class="stat-value" style="color: var(--accent-yellow);">{{ in_progress_count }}</div>
+            <span style="font-size: 11px; color: var(--accent-yellow);">Mitigation underway</span>
+        </div>
+        <div class="stat-icon icon-orange">
+            <i class="fa-solid fa-spinner"></i>
+        </div>
+    </div>
+
+    <div class="card stat-card">
+        <div class="stat-info">
+            <p>Remediated / Fixed</p>
+            <div class="stat-value" style="color: var(--accent-green);">{{ fixed_count }}</div>
+            <span style="font-size: 11px; color: var(--accent-green);">Successfully resolved</span>
+        </div>
+        <div class="stat-icon icon-green">
+            <i class="fa-solid fa-shield-check"></i>
+        </div>
+    </div>
+
+    <div class="card stat-card">
+        <div class="stat-info">
+            <p>Total Tracked</p>
+            <div class="stat-value">{{ vulns | length }}</div>
+            <span style="font-size: 11px; color: var(--text-muted);">Cumulative security items</span>
+        </div>
+        <div class="stat-icon icon-blue">
+            <i class="fa-solid fa-list-check"></i>
+        </div>
+    </div>
+</div>
+
+<!-- Filters & Live Search Bar -->
+<div class="card" style="margin-bottom: 24px; padding: 16px 20px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
+        <form method="GET" action="{{ url_for('vulnerabilities_page') }}" style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center;">
+            <div style="font-weight: 600; font-size: 13px; color: var(--text-secondary);"><i class="fa-solid fa-filter"></i> Severity:</div>
+            <div style="min-width: 140px;">
+                <select name="severity" class="form-control" onchange="this.form.submit()" style="padding: 7px 10px;">
+                    <option value="">All Severities</option>
+                    <option value="Critical" {% if selected_severity == 'Critical' %}selected{% endif %}>🔴 Critical Only</option>
+                    <option value="High" {% if selected_severity == 'High' %}selected{% endif %}>🟠 High Only</option>
+                    <option value="Medium" {% if selected_severity == 'Medium' %}selected{% endif %}>🟡 Medium Only</option>
+                    <option value="Low" {% if selected_severity == 'Low' %}selected{% endif %}>🔵 Low Only</option>
+                    <option value="Info" {% if selected_severity == 'Info' %}selected{% endif %}>⚪ Info Only</option>
+                </select>
+            </div>
+            <div style="min-width: 140px;">
+                <select name="status" class="form-control" onchange="this.form.submit()" style="padding: 7px 10px;">
+                    <option value="">All Statuses</option>
+                    <option value="Open" {% if selected_status == 'Open' %}selected{% endif %}>🔴 Open</option>
+                    <option value="In Progress" {% if selected_status == 'In Progress' %}selected{% endif %}>🟡 In Progress</option>
+                    <option value="Fixed" {% if selected_status == 'Fixed' %}selected{% endif %}>🟢 Fixed</option>
+                    <option value="False Positive" {% if selected_status == 'False Positive' %}selected{% endif %}>⚪ False Positive</option>
+                </select>
+            </div>
+            {% if selected_severity or selected_status %}
+                <a href="{{ url_for('vulnerabilities_page') }}" class="btn btn-secondary btn-sm">Clear</a>
+            {% endif %}
+        </form>
+
+        <!-- Real-Time Client Search -->
+        <div class="search-input-wrapper">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="text" id="vulnSearchInput" class="form-control" placeholder="Search by port, service, title..." onkeyup="filterVulnsLive()">
+        </div>
+    </div>
+</div>
+
+<!-- Vulnerabilities Remediation List -->
+<div class="card">
+    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+        <div class="card-title">
+            <i class="fa-solid fa-shield-halved" style="color: var(--accent-red);"></i> Security Findings Directory
+        </div>
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <form action="{{ url_for('cleanup_old_vulns_route') }}" method="POST" onsubmit="return confirm('Purge all vulnerability findings older than 7 days?');" style="display: inline;">
+                <input type="hidden" name="return_url" value="{{ request.full_path }}">
+                <input type="hidden" name="days" value="7">
+                <button type="submit" class="btn btn-secondary btn-sm" title="Delete findings older than 1 week (7 days)" style="color: var(--accent-red); border-color: rgba(239, 68, 68, 0.3);">
+                    <i class="fa-solid fa-clock-rotate-left"></i> Purge &gt; 1 Week Old
+                </button>
+            </form>
+            <span class="badge badge-info" id="vulnCounter">{{ vulns | length }} Displayed</span>
+        </div>
+    </div>
+
+    <div id="vulnContainer">
+    {% if vulns %}
+        {% for v in vulns %}
+            <div class="vuln-item vuln-card-item" data-search="{{ v.title | lower }} {{ v.service_name | lower }} {{ v.port }} {{ v.severity | lower }} {{ v.ip_address }}" style="border-left: 4px solid {% if v.severity == 'Critical' %}var(--accent-red){% elif v.severity == 'High' %}var(--accent-orange){% elif v.severity == 'Medium' %}var(--accent-yellow){% elif v.severity == 'Low' %}var(--accent-blue){% else %}var(--text-muted){% endif %};">
+                <div class="vuln-header">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span class="badge badge-{{ v.severity | lower }}">{{ v.severity }}</span>
+                        <strong class="vuln-title">{{ v.title }}</strong>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <span style="font-size: 11px; color: var(--text-muted);" title="Common Vulnerability Scoring System (0-10 severity score)">CVSS: <strong>{{ v.cvss_score }}</strong></span>
+                        {% if v.cve_id and v.cve_id != 'N/A' %}
+                            <span class="badge badge-info" title="Common Vulnerabilities and Exposures Reference ID">{{ v.cve_id }}</span>
+                        {% endif %}
+                        <form action="{{ url_for('update_vuln_status_route', vuln_id=v.id) }}" method="POST" style="display: inline;">
+                            <input type="hidden" name="return_url" value="{{ request.full_path }}">
+                            <select name="status" onchange="this.form.submit()" class="form-control" style="padding: 4px 8px; font-size: 11px; width: auto; display: inline-block;" title="Change lifecycle status">
+                                <option value="Open" {% if v.status == 'Open' %}selected{% endif %}>🔴 Open</option>
+                                <option value="In Progress" {% if v.status == 'In Progress' %}selected{% endif %}>🟡 In Progress</option>
+                                <option value="Fixed" {% if v.status == 'Fixed' %}selected{% endif %}>🟢 Fixed</option>
+                                <option value="False Positive" {% if v.status == 'False Positive' %}selected{% endif %}>⚪ False Positive</option>
+                            </select>
+                        </form>
+                        <form action="{{ url_for('delete_vuln_route', vuln_id=v.id) }}" method="POST" onsubmit="return confirm('Are you sure you want to delete this vulnerability finding?');" style="display: inline;">
+                            <input type="hidden" name="return_url" value="{{ request.full_path }}">
+                            <button type="submit" class="btn btn-secondary btn-sm" style="padding: 4px 8px; font-size: 11px; color: var(--accent-red);" title="Delete this vulnerability finding">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="vuln-target">
+                    <i class="fa-solid fa-crosshairs"></i> Target: {{ v.ip_address }}:{{ v.port }} ({{ v.service_name }}) &bull; Scan #{{ v.scan_id }}
+                </div>
+
+                <div class="vuln-desc">
+                    {{ v.description }}
+                </div>
+
+                <div class="recom-box">
+                    <strong><i class="fa-solid fa-lightbulb" style="color: var(--accent-yellow);"></i> Recommended Defensive Action:</strong>
+                    {{ v.recommendation }}
+
+                    {% if v.remediation_steps %}
+                        <div style="margin-top: 8px; display: flex; justify-content: space-between; align-items: center;">
+                            <span style="font-weight: 600; color: var(--accent-blue);">Mitigation Commands / Configuration:</span>
+                            <button type="button" class="copy-btn" onclick="copySnippet(this)"><i class="fa-solid fa-copy"></i> Copy Commands</button>
+                        </div>
+                        <div class="recom-code">{{ v.remediation_steps }}</div>
+                    {% endif %}
+                </div>
+            </div>
+        {% endfor %}
+    {% else %}
+        <div style="text-align: center; padding: 40px; color: var(--text-muted);">
+            <i class="fa-solid fa-check-double" style="font-size: 36px; color: var(--accent-green); margin-bottom: 12px; display: block;"></i>
+            No vulnerabilities match the current filter selection.
+        </div>
+    {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    function filterVulnsLive() {
+        const query = document.getElementById('vulnSearchInput').value.toLowerCase().trim();
+        const items = document.querySelectorAll('.vuln-card-item');
+        let visibleCount = 0;
+
+        items.forEach(item => {
+            const searchData = item.getAttribute('data-search') || '';
+            if (searchData.includes(query)) {
+                item.style.display = 'block';
+                visibleCount++;
+            } else {
+                item.style.display = 'none';
+            }
+        });
+
+        const counter = document.getElementById('vulnCounter');
+        if (counter) counter.innerText = visibleCount + ' Displayed';
+    }
+
+    function copySnippet(btn) {
+        const codeBlock = btn.parentElement.nextElementSibling;
+        if (codeBlock) {
+            navigator.clipboard.writeText(codeBlock.innerText).then(() => {
+                const origText = btn.innerHTML;
+                btn.innerHTML = '<i class="fa-solid fa-check"></i> Copied!';
+                btn.style.background = '#10b981';
+                btn.style.color = '#fff';
+                setTimeout(() => {
+                    btn.innerHTML = origText;
+                    btn.style.background = '';
+                    btn.style.color = '';
+                }, 2000);
+            });
+        }
+    }
+</script>
+{% endblock %}

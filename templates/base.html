@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Dashboard{% endblock %} — SecureNetX</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <!-- Sidebar -->
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <span class="brand-icon">🔐</span>
+            <div>
+                <div class="brand-title">SecureNetX</div>
+                <div class="brand-sub">Vulnerability &amp; SecOps</div>
+            </div>
+        </div>
+        <ul class="sidebar-nav">
+            <div class="nav-section-title">Overview</div>
+            <li class="nav-item">
+                <a href="{{ url_for('dashboard') }}" class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}">
+                    <i class="fa-solid fa-chart-pie"></i>
+                    <span>Dashboard</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="{{ url_for('scans_page') }}" class="nav-link {% if request.endpoint in ['scans_page', 'scan_detail_page'] %}active{% endif %}">
+                    <i class="fa-solid fa-radar"></i>
+                    <span>Scans &amp; History</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="{{ url_for('assets_page') }}" class="nav-link {% if request.endpoint == 'assets_page' %}active{% endif %}">
+                    <i class="fa-solid fa-server"></i>
+                    <span>Asset Inventory</span>
+                </a>
+            </li>
+
+            <div class="nav-section-title">Security Operations</div>
+            <li class="nav-item">
+                <a href="{{ url_for('vulnerabilities_page') }}" class="nav-link {% if request.endpoint == 'vulnerabilities_page' %}active{% endif %}">
+                    <i class="fa-solid fa-shield-halved"></i>
+                    <span>Vulnerabilities</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="{{ url_for('schedules_page') }}" class="nav-link {% if request.endpoint == 'schedules_page' %}active{% endif %}">
+                    <i class="fa-solid fa-calendar-check"></i>
+                    <span>Scheduled Scans</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="{{ url_for('reports_page') }}" class="nav-link {% if request.endpoint == 'reports_page' %}active{% endif %}">
+                    <i class="fa-solid fa-file-shield"></i>
+                    <span>Security Reports</span>
+                </a>
+            </li>
+
+            <div class="nav-section-title">Administration</div>
+            <li class="nav-item">
+                <a href="{{ url_for('users_page') }}" class="nav-link {% if request.endpoint == 'users_page' %}active{% endif %}">
+                    <i class="fa-solid fa-users-gear"></i>
+                    <span>User Management</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="{{ url_for('settings_page') }}" class="nav-link {% if request.endpoint == 'settings_page' %}active{% endif %}">
+                    <i class="fa-solid fa-gear"></i>
+                    <span>Settings &amp; Audit</span>
+                </a>
+            </li>
+        </ul>
+
+        <div class="sidebar-footer">
+            <div class="user-badge" style="cursor: pointer;" onclick="window.location='{{ url_for('profile_page') }}'" title="View & Maintain Profile">
+                <div class="user-avatar">
+                    {{ session.get('username', 'U')[0].upper() }}
+                </div>
+                <div style="flex: 1; overflow: hidden;">
+                    <div style="font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; overflow: hidden;">{{ session.get('username', 'Admin') }}</div>
+                    <div style="font-size: 11px; color: var(--accent-blue); text-transform: uppercase;">{{ session.get('role', 'Analyst') }}</div>
+                </div>
+                <a href="{{ url_for('profile_page') }}" title="My Profile Settings" style="color: var(--text-muted); font-size: 14px; margin-right: 8px;">
+                    <i class="fa-solid fa-user-pen"></i>
+                </a>
+                <a href="{{ url_for('logout') }}" title="Logout" style="color: var(--text-muted); font-size: 15px;" onclick="event.stopPropagation();">
+                    <i class="fa-solid fa-right-from-bracket"></i>
+                </a>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="main-wrapper">
+        <header class="top-navbar">
+            <div class="page-title-box">
+                <h1>{% block page_title %}Dashboard{% endblock %}</h1>
+                <p>{% block page_subtitle %}Defensive Security Operations &amp; Posture Tracking{% endblock %}</p>
+            </div>
+            <div class="nav-actions">
+                <button class="btn btn-secondary btn-sm" onclick="openHelpModal()" title="How to use SecureNetX">
+                    <i class="fa-solid fa-circle-question" style="color: var(--accent-blue);"></i> Help &amp; Guide
+                </button>
+                <span class="badge badge-success" style="padding: 6px 10px; font-size: 12px;">
+                    <i class="fa-solid fa-circle-check"></i> Safe-Scan Active
+                </span>
+                <button class="btn btn-primary" onclick="openNewScanModal()">
+                    <i class="fa-solid fa-bolt"></i> Launch Scan
+                </button>
+            </div>
+        </header>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="alert-container">
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">
+                            <span>{{ message }}</span>
+                            <button onclick="this.parentElement.remove()" style="background:none; border:none; color:inherit; cursor:pointer;">&times;</button>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <main class="content-area">
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+
+    <!-- Global New Scan Modal with 1-Click Presets -->
+    <div class="modal-overlay" id="newScanModal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 style="font-size: 16px; font-weight: 700; color: var(--text-primary);"><i class="fa-solid fa-radar" style="color: var(--accent-blue); margin-right: 8px;"></i> Launch Security Scan</h3>
+                <button onclick="closeNewScanModal()" style="background:none; border:none; color:var(--text-muted); font-size:18px; cursor:pointer;">&times;</button>
+            </div>
+            <form action="{{ url_for('launch_scan_route') }}" method="POST">
+                <div class="modal-body">
+                    <!-- 1-Click Presets -->
+                    <div style="font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 8px; text-transform: uppercase;">
+                        ⚡ Choose a Quick Preset:
+                    </div>
+                    <div class="preset-grid">
+                        <div class="preset-btn active" id="presetLocalhost" onclick="selectPreset('localhost')">
+                            <span class="icon">💻</span>
+                            <div class="title">My Computer</div>
+                            <div class="desc">Scans 127.0.0.1 (Quick)</div>
+                        </div>
+                        <div class="preset-btn" id="presetMockLab" onclick="selectPreset('mocklab')">
+                            <span class="icon">🧪</span>
+                            <div class="title">Vulnerable Lab</div>
+                            <div class="desc">Test mock services</div>
+                        </div>
+                        <div class="preset-btn" id="presetCustom" onclick="selectPreset('custom')">
+                            <span class="icon">🌐</span>
+                            <div class="title">Custom Target</div>
+                            <div class="desc">IP, Subnet, or Host</div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Target Host or Network</label>
+                        <input type="text" id="scanTargetInput" name="target" class="form-control" placeholder="127.0.0.1 or 192.168.1.0/28" required value="127.0.0.1">
+                        <small style="color: var(--text-muted); font-size: 11px; margin-top: 4px; display: block;">
+                            Supports your machine (`127.0.0.1`), a local device (`192.168.1.5`), or a subnet (`192.168.1.0/28`).
+                        </small>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Scan Profile</label>
+                        <select id="scanProfileSelect" name="profile" class="form-control">
+                            <option value="quick">⚡ Quick Scan (~5 sec — 15 top critical attack ports)</option>
+                            <option value="standard" selected>🔍 Standard Scan (~15 sec — Recommended • 50+ ports &amp; banners)</option>
+                            <option value="deep">🔬 Deep Scan (~45 sec — Comprehensive • 150+ ports &amp; TLS)</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Email Notification (Optional)</label>
+                        <input type="email" name="notify_email" class="form-control" placeholder="alert-recipient@domain.com">
+                        <small style="color: var(--text-muted); font-size: 11px; margin-top: 4px; display: block;">Sends automated PDF/HTML summary upon completion.</small>
+                    </div>
+
+                    <div style="background-color: rgba(56, 189, 248, 0.08); border-left: 3px solid var(--accent-blue); padding: 10px 12px; border-radius: 4px; font-size: 12px; color: var(--text-secondary);">
+                        <i class="fa-solid fa-shield-halved" style="color: var(--accent-blue);"></i> <strong>Safe-Scan Mode:</strong> Uses harmless non-destructive standard TCP connect checks. Safe for your computer and local network.
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeNewScanModal()">Cancel</button>
+                    <button type="submit" class="btn btn-primary"><i class="fa-solid fa-play"></i> Start Assessment</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Quick Help & Guide Modal -->
+    <div class="modal-overlay" id="helpModal">
+        <div class="modal-card" style="max-width: 650px;">
+            <div class="modal-header">
+                <h3 style="font-size: 16px; font-weight: 700; color: var(--text-primary);"><i class="fa-solid fa-graduation-cap" style="color: var(--accent-blue); margin-right: 8px;"></i> How SecureNetX Works (Beginner's Guide)</h3>
+                <button onclick="closeHelpModal()" style="background:none; border:none; color:var(--text-muted); font-size:18px; cursor:pointer;">&times;</button>
+            </div>
+            <div class="modal-body" style="max-height: 480px; overflow-y: auto; font-size: 13px; line-height: 1.6; color: var(--text-secondary);">
+                <h4 style="color: var(--text-primary); font-size: 14px; margin-bottom: 6px;">🚀 Getting Started in 3 Steps:</h4>
+                <ol style="padding-left: 20px; margin-bottom: 16px;">
+                    <li><strong>Launch a Scan:</strong> Click the blue <em>Launch Scan</em> button and pick <em>My Computer</em> or enter an IP address.</li>
+                    <li><strong>Review Your Score:</strong> Your network starts with 100 points. Points are deducted for risky open ports (like Telnet or cleartext FTP) and unencrypted web services.</li>
+                    <li><strong>Apply Fixes:</strong> Check the <em>Vulnerabilities</em> page for copy-pasteable terminal commands to close weaknesses.</li>
+                </ol>
+
+                <h4 style="color: var(--text-primary); font-size: 14px; margin-bottom: 6px;">📖 Cybersecurity Jargon Explained Simply:</h4>
+                <ul style="padding-left: 20px; margin-bottom: 16px;">
+                    <li><strong>Security Health Score:</strong> A 0–100 grade of your network's defense (90+ is Excellent, below 50 needs attention).</li>
+                    <li><strong>Attack Surface:</strong> All the "open doors" (ports) that outside computers can reach. Fewer exposed ports means a safer network.</li>
+                    <li><strong>CVSS Score:</strong> Common Vulnerability Scoring System (0.0 to 10.0 scale measuring risk severity).</li>
+                    <li><strong>Baseline Comparison:</strong> Remembers what your network looked like previously so it can alert you when a new port opens.</li>
+                </ul>
+
+                <h4 style="color: var(--text-primary); font-size: 14px; margin-bottom: 6px;">🧪 Testing the Mock Vulnerable Lab:</h4>
+                <p>Run <code>python mock_target.py</code> in a terminal to simulate legacy services (Telnet, FTP, Redis), then scan <code>127.0.0.1</code> to see how SecureNetX detects them live!</p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" onclick="closeHelpModal()">Got it, let's explore!</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function openNewScanModal() {
+            document.getElementById('newScanModal').classList.add('active');
+        }
+        function closeNewScanModal() {
+            document.getElementById('newScanModal').classList.remove('active');
+        }
+        function openHelpModal() {
+            document.getElementById('helpModal').classList.add('active');
+        }
+        function closeHelpModal() {
+            document.getElementById('helpModal').classList.remove('active');
+        }
+
+        function selectPreset(type) {
+            document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+            const targetInput = document.getElementById('scanTargetInput');
+            const profileSelect = document.getElementById('scanProfileSelect');
+
+            if (type === 'localhost') {
+                document.getElementById('presetLocalhost').classList.add('active');
+                targetInput.value = '127.0.0.1';
+                profileSelect.value = 'quick';
+            } else if (type === 'mocklab') {
+                document.getElementById('presetMockLab').classList.add('active');
+                targetInput.value = '127.0.0.1';
+                profileSelect.value = 'standard';
+            } else {
+                document.getElementById('presetCustom').classList.add('active');
+                targetInput.value = '';
+                targetInput.placeholder = 'e.g. 192.168.1.1 or 192.168.1.0/28';
+                targetInput.focus();
+            }
+        }
+    </script>
+    {% block extra_scripts %}{% endblock %}
+</body>
+</html>

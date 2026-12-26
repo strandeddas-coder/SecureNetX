@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+
+{% block title %}Scans &amp; History{% endblock %}
+{% block page_title %}Network Scans &amp; Assessment History{% endblock %}
+{% block page_subtitle %}Manage network audits, monitor running tasks, and review historical assessments{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 24px;">
+    <div class="card-header">
+        <div class="card-title">
+            <i class="fa-solid fa-bolt" style="color: var(--accent-blue);"></i> Instant Scan Launcher
+        </div>
+        <div style="font-size: 12px; color: var(--text-muted);">
+            Non-destructive safe network discovery
+        </div>
+    </div>
+
+    <!-- Quick Presets -->
+    <div style="display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap;">
+        <span style="font-size: 12px; font-weight: 600; color: var(--text-muted); align-self: center;">Quick Presets:</span>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="setScansPreset('127.0.0.1', 'quick')">💻 My Computer</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="setScansPreset('127.0.0.1', 'standard')">🧪 Mock Lab Target</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="setScansPreset('192.168.1.0/28', 'standard')">🌐 Local Subnet (/28)</button>
+    </div>
+
+    <form action="{{ url_for('launch_scan_route') }}" method="POST" style="display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end;">
+        <div style="flex: 2; min-width: 260px;">
+            <label class="form-label">Target Network / Host</label>
+            <input type="text" id="targetInputScans" name="target" class="form-control" placeholder="127.0.0.1, 192.168.1.0/28, localhost" required value="127.0.0.1">
+        </div>
+        <div style="flex: 1; min-width: 200px;">
+            <label class="form-label">Scan Profile</label>
+            <select id="profileSelectScans" name="profile" class="form-control">
+                <option value="quick">⚡ Quick Scan (Top 15 ports, ~5s)</option>
+                <option value="standard" selected>🔍 Standard Scan (Top 50 ports, ~15s)</option>
+                <option value="deep">🔬 Deep Scan (150+ ports + TLS, ~45s)</option>
+            </select>
+        </div>
+        <div style="flex: 1.5; min-width: 220px;">
+            <label class="form-label">Alert Email (Optional)</label>
+            <input type="email" name="notify_email" class="form-control" placeholder="admin@domain.com">
+        </div>
+        <div>
+            <button type="submit" class="btn btn-primary" style="height: 40px;">
+                <i class="fa-solid fa-play"></i> Launch Scan
+            </button>
+        </div>
+    </form>
+</div>
+
+<!-- Scans History Table with Search -->
+<div class="card">
+    <div class="card-header" style="flex-wrap: wrap; gap: 12px;">
+        <div class="card-title">
+            <i class="fa-solid fa-clock-rotate-left" style="color: var(--accent-cyan);"></i> Scan History &amp; Reports
+        </div>
+        <div style="display: flex; align-items: center; gap: 12px;">
+            <div class="search-input-wrapper" style="max-width: 240px;">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="scanSearchInput" class="form-control" placeholder="Filter scans..." onkeyup="filterScansTable()" style="padding: 6px 10px 6px 30px; font-size: 12px;">
+            </div>
+            <span class="badge badge-info">{{ scans | length }} Total Scans</span>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table" id="scansHistoryTable">
+            <thead>
+                <tr>
+                    <th>Scan ID</th>
+                    <th>Target Network</th>
+                    <th>Profile</th>
+                    <th>Status</th>
+                    <th>Health Score</th>
+                    <th>Active Hosts</th>
+                    <th>Open Ports</th>
+                    <th>Vulnerabilities</th>
+                    <th>Duration</th>
+                    <th>Date / Time</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if scans %}
+                    {% for s in scans %}
+                        <tr>
+                            <td><strong style="color: var(--accent-blue);">#{{ s.id }}</strong></td>
+                            <td>
+                                <strong>{{ s.target }}</strong><br/>
+                                <span style="font-size: 11px; color: var(--text-muted);">By {{ s.triggered_by }} ({{ s.scan_type }})</span>
+                            </td>
+                            <td><span class="badge badge-info">{{ s.profile | upper }}</span></td>
+                            <td>
+                                {% if s.status == 'completed' %}
+                                    <span class="badge badge-success"><i class="fa-solid fa-circle-check"></i> Completed</span>
+                                {% elif s.status == 'running' %}
+                                    <span class="badge badge-info"><i class="fa-solid fa-spinner fa-spin"></i> Running</span>
+                                {% elif s.status == 'failed' %}
+                                    <span class="badge badge-critical"><i class="fa-solid fa-circle-xmark"></i> Failed</span>
+                                {% else %}
+                                    <span class="badge badge-medium">{{ s.status }}</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if s.status == 'completed' %}
+                                    <strong style="color: {% if s.health_score >= 75 %}var(--accent-green){% elif s.health_score >= 50 %}var(--accent-yellow){% else %}var(--accent-red){% endif %};">
+                                        {{ s.health_score }}/100
+                                    </strong>
+                                    <span style="font-size: 10px; display: block; color: var(--text-muted);">{{ s.score_category }}</span>
+                                {% else %}
+                                    <span style="color: var(--text-muted);">-</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ s.total_hosts }}</td>
+                            <td>{{ s.total_open_ports }}</td>
+                            <td>
+                                <span class="badge badge-critical" title="Critical">{{ s.critical_count }}</span>
+                                <span class="badge badge-high" title="High">{{ s.high_count }}</span>
+                                <span class="badge badge-medium" title="Medium">{{ s.medium_count }}</span>
+                                <span class="badge badge-low" title="Low">{{ s.low_count }}</span>
+                            </td>
+                            <td>{{ "%.1f" | format(s.duration_seconds or 0) }}s</td>
+                            <td style="font-size: 11px;">{{ s.start_time or 'N/A' }}</td>
+                            <td>
+                                <div style="display: flex; gap: 6px;">
+                                    <a href="{{ url_for('scan_detail_page', scan_id=s.id) }}" class="btn btn-secondary btn-sm" title="View Results">
+                                        <i class="fa-solid fa-eye"></i>
+                                    </a>
+                                    {% if s.status == 'completed' %}
+                                        <a href="{{ url_for('download_report_route', scan_id=s.id, fmt='pdf') }}" class="btn btn-secondary btn-sm" title="Download PDF Report" style="color: #f87171;">
+                                            <i class="fa-solid fa-file-pdf"></i>
+                                        </a>
+                                        <a href="{{ url_for('download_report_route', scan_id=s.id, fmt='csv') }}" class="btn btn-secondary btn-sm" title="Download CSV Export" style="color: #6ee7b7;">
+                                            <i class="fa-solid fa-file-csv"></i>
+                                        </a>
+                                    {% endif %}
+                                    <form action="{{ url_for('delete_scan_route', scan_id=s.id) }}" method="POST" onsubmit="return confirm('Delete this scan record permanently?');" style="display: inline;">
+                                        <button type="submit" class="btn btn-secondary btn-sm" style="color: var(--accent-red);" title="Delete Scan">
+                                            <i class="fa-solid fa-trash"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="11" style="text-align: center; color: var(--text-muted); padding: 40px;">
+                            No network scans performed yet. Use the launcher above to begin network audit.
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    function setScansPreset(target, profile) {
+        document.getElementById('targetInputScans').value = target;
+        document.getElementById('profileSelectScans').value = profile;
+    }
+
+    function filterScansTable() {
+        const query = document.getElementById('scanSearchInput').value.toLowerCase().trim();
+        const rows = document.querySelectorAll('#scansHistoryTable tbody tr');
+
+        rows.forEach(row => {
+            const text = row.innerText.toLowerCase();
+            row.style.display = text.includes(query) ? '' : 'none';
+        });
+    }
+</script>
+{% endblock %}

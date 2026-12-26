@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+
+{% block title %}Asset Inventory{% endblock %}
+{% block page_title %}Network Asset Inventory &amp; Baseline Monitoring{% endblock %}
+{% block page_subtitle %}Central repository of discovered devices, hardware/OS fingerprints, and baseline drift{% endblock %}
+
+{% block content %}
+<div class="grid-4" style="margin-bottom: 24px;">
+    <div class="card stat-card">
+        <div class="stat-info">
+            <p>Managed Assets</p>
+            <div class="stat-value">{{ assets | length }}</div>
+            <span style="font-size: 11px; color: var(--accent-green);"><i class="fa-solid fa-server"></i> Tracked Hosts</span>
+        </div>
+        <div class="stat-icon icon-blue">
+            <i class="fa-solid fa-cubes"></i>
+        </div>
+    </div>
+
+    <div class="card stat-card">
+        <div class="stat-info">
+            <p>Online Devices</p>
+            <div class="stat-value">{{ active_assets_count }}</div>
+            <span style="font-size: 11px; color: var(--accent-cyan);">Currently responsive</span>
+        </div>
+        <div class="stat-icon icon-green">
+            <i class="fa-solid fa-signal"></i>
+        </div>
+    </div>
+
+    <div class="card stat-card">
+        <div class="stat-info">
+            <p>Total Exposed Ports</p>
+            <div class="stat-value">{{ total_asset_ports }}</div>
+            <span style="font-size: 11px; color: var(--text-muted);">Across all assets</span>
+        </div>
+        <div class="stat-icon icon-purple">
+            <i class="fa-solid fa-door-open"></i>
+        </div>
+    </div>
+
+    <div class="card stat-card">
+        <div class="stat-info">
+            <p>High Exposure Assets</p>
+            <div class="stat-value" style="color: var(--accent-orange);">{{ high_exposure_count }}</div>
+            <span style="font-size: 11px; color: var(--accent-orange);">&gt;5 exposed ports</span>
+        </div>
+        <div class="stat-icon icon-orange">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header" style="flex-wrap: wrap; gap: 12px;">
+        <div class="card-title">
+            <i class="fa-solid fa-server" style="color: var(--accent-blue);"></i> Device Inventory &amp; Baseline State
+        </div>
+        <div style="display: flex; align-items: center; gap: 12px;">
+            <div class="search-input-wrapper" style="max-width: 240px;">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="assetSearchInput" class="form-control" placeholder="Search devices..." onkeyup="filterAssetsTable()" style="padding: 6px 10px 6px 30px; font-size: 12px;">
+            </div>
+            <span class="badge badge-info" id="assetCounter">{{ assets | length }} Monitored Hosts</span>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="data-table" id="assetsTable">
+            <thead>
+                <tr>
+                    <th>Host IP</th>
+                    <th>Hostname</th>
+                    <th>Operating System Fingerprint</th>
+                    <th>Open Ports</th>
+                    <th title="Baseline open ports. SecureNetX flags drift whenever new unexpected ports open on a host.">Baseline Ports <i class="fa-solid fa-circle-question" style="font-size: 10px;"></i></th>
+                    <th>Health Score</th>
+                    <th>First Seen</th>
+                    <th>Last Seen</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if assets %}
+                    {% for a in assets %}
+                        <tr>
+                            <td><strong style="color: var(--accent-blue);">{{ a.ip_address }}</strong></td>
+                            <td>{{ a.hostname or a.ip_address }}</td>
+                            <td><span class="badge badge-info">{{ a.os_fingerprint or 'Generic Device' }}</span></td>
+                            <td>
+                                <strong style="color: {% if a.open_ports_count > 5 %}var(--accent-orange){% else %}var(--accent-green){% endif %};">
+                                    {{ a.open_ports_count }}
+                                </strong>
+                            </td>
+                            <td>
+                                <span style="font-family: var(--font-mono); font-size: 11px; color: var(--text-muted);">
+                                    {{ a.baseline_ports or 'None' }}
+                                </span>
+                            </td>
+                            <td>
+                                <strong style="color: {% if a.risk_score >= 75 %}var(--accent-green){% elif a.risk_score >= 50 %}var(--accent-yellow){% else %}var(--accent-red){% endif %};">
+                                    {{ a.risk_score }}/100
+                                </strong>
+                            </td>
+                            <td style="font-size: 11px; color: var(--text-muted);">{{ a.first_seen }}</td>
+                            <td style="font-size: 11px; color: var(--text-muted);">{{ a.last_seen }}</td>
+                            <td>
+                                <form action="{{ url_for('launch_scan_route') }}" method="POST" style="display:inline;">
+                                    <input type="hidden" name="target" value="{{ a.ip_address }}">
+                                    <input type="hidden" name="profile" value="standard">
+                                    <button type="submit" class="btn btn-secondary btn-sm" title="Re-Audit Device">
+                                        <i class="fa-solid fa-radar"></i> Audit
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="9" style="text-align: center; color: var(--text-muted); padding: 40px;">
+                            No devices discovered in asset inventory yet. Run your first network scan to populate the asset register.
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    function filterAssetsTable() {
+        const query = document.getElementById('assetSearchInput').value.toLowerCase().trim();
+        const rows = document.querySelectorAll('#assetsTable tbody tr');
+        let visibleCount = 0;
+
+        rows.forEach(row => {
+            const text = row.innerText.toLowerCase();
+            if (text.includes(query)) {
+                row.style.display = '';
+                visibleCount++;
+            } else {
+                row.style.display = 'none';
+            }
+        });
+
+        const counter = document.getElementById('assetCounter');
+        if (counter) counter.innerText = visibleCount + ' Monitored Hosts';
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,358 @@
+{% extends "base.html" %}
+
+{% block title %}Executive Security Dashboard{% endblock %}
+{% block page_title %}Security Posture &amp; Network Health{% endblock %}
+{% block page_subtitle %}Real-time Network Vulnerability Intelligence and Attack Surface Monitoring{% endblock %}
+
+{% block content %}
+<!-- Getting Started 3-Step Guide for New Users -->
+<div class="onboarding-card" id="onboardingBanner">
+    <div class="onboarding-header">
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <span style="font-size: 24px;">🚀</span>
+            <div>
+                <h3 style="font-size: 15px; font-weight: 700; color: var(--text-primary); margin: 0;">Quick Start: How to Audit Your Network in 3 Steps</h3>
+                <p style="font-size: 12px; color: var(--text-secondary); margin: 2px 0 0 0;">New to SecureNetX? Follow this simple roadmap to discover devices and secure weaknesses:</p>
+            </div>
+        </div>
+        <button onclick="document.getElementById('onboardingBanner').style.display='none'" style="background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 16px;">&times;</button>
+    </div>
+    <div class="step-grid">
+        <div class="step-box">
+            <div class="step-num">1</div>
+            <div class="step-content">
+                <h4>Run a Safe Scan</h4>
+                <p>Click <strong>Launch Scan</strong> &rarr; choose <strong>My Computer</strong> or <strong>Vulnerable Lab</strong> to start.</p>
+                <button class="btn btn-secondary btn-sm" style="margin-top: 6px; padding: 4px 8px; font-size: 11px;" onclick="openNewScanModal()">Launch Scan Now</button>
+            </div>
+        </div>
+        <div class="step-box">
+            <div class="step-num">2</div>
+            <div class="step-content">
+                <h4>Understand Your Score</h4>
+                <p>Check the <strong>0–100 Health Score</strong> below to see your overall defense posture and point deductions.</p>
+            </div>
+        </div>
+        <div class="step-box">
+            <div class="step-num">3</div>
+            <div class="step-content">
+                <h4>Apply Recommendations</h4>
+                <p>Visit the <strong>Vulnerabilities</strong> tab to copy exact fix commands and download an executive <strong>PDF Report</strong>.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Top Row: Security Health Score Banner & Overall Posture -->
+<div class="card health-score-card" style="margin-bottom: 28px;">
+    <div class="gauge-circle" style="border-color: {{ health_info.status_color }}; box-shadow: 0 0 25px {{ health_info.status_color }}40;">
+        <span class="gauge-score" style="color: {{ health_info.status_color }};">{{ health_info.score }}</span>
+        <span class="gauge-max">OUT OF 100</span>
+    </div>
+    <div class="health-details" style="flex: 1;">
+        <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 6px; flex-wrap: wrap;">
+            <h3>Network Health: <span style="color: {{ health_info.status_color }};">{{ health_info.category }}</span></h3>
+            <span class="badge" style="background-color: {{ health_info.status_color }}25; color: {{ health_info.status_color }}; border: 1px solid {{ health_info.status_color }};">
+                Grade: {{ health_info.category }}
+            </span>
+            {% if latest_scan %}
+                <span class="badge badge-info" style="font-size: 11px;">
+                    <i class="fa-solid fa-crosshairs"></i> Audit Target: <strong>{{ latest_scan.target }}</strong> (Scan #{{ latest_scan.id }})
+                </span>
+            {% endif %}
+            <button onclick="toggleScoreExplainer()" class="btn btn-secondary btn-sm" style="padding: 2px 8px; font-size: 11px;">
+                <i class="fa-solid fa-circle-info"></i> Why this score?
+            </button>
+        </div>
+        <p>{{ health_info.summary }}</p>
+
+        <!-- Plain English Score Deduction Explainer (Collapsible) -->
+        <div id="scoreExplainer" style="display: none; background: rgba(11, 15, 25, 0.8); border: 1px solid #374151; border-radius: 6px; padding: 12px; margin-bottom: 12px; font-size: 12px;">
+            <strong style="color: var(--accent-blue); display: block; margin-bottom: 4px;">Score Calculation Breakdown:</strong>
+            • Base Score: 100 pts<br/>
+            • Critical Risks: -{{ health_info.breakdown.critical_deduction }} pts (severe vulnerabilities like cleartext Telnet or unauthenticated databases)<br/>
+            • High Risks: -{{ health_info.breakdown.high_deduction }} pts (exposed management services like SMB or RDP)<br/>
+            • Medium/Low Risks: -{{ health_info.breakdown.medium_deduction + health_info.breakdown.low_deduction }} pts (missing web security headers)<br/>
+            • Attack Surface Exposure: -{{ health_info.breakdown.port_exposure_deduction }} pts (penalty for total open ports)<br/>
+            <span style="color: var(--accent-green); display: block; margin-top: 6px; font-weight: 600;">
+                💡 Tip: Fixing the Critical and High findings on the Vulnerabilities page will immediately increase your score!
+            </span>
+        </div>
+
+        <div style="display: flex; gap: 24px; font-size: 13px; color: var(--text-secondary); flex-wrap: wrap;">
+            <div title="Total number of active computers and gateways discovered"><i class="fa-solid fa-server" style="color: var(--accent-blue); margin-right: 6px;"></i> Active Assets: <strong>{{ total_assets }}</strong></div>
+            <div title="Total open doors (ports) accessible across your network"><i class="fa-solid fa-network-wired" style="color: var(--accent-cyan); margin-right: 6px;"></i> Exposed Ports: <strong>{{ total_ports }}</strong></div>
+            <div title="Weaknesses that need your attention"><i class="fa-solid fa-triangle-exclamation" style="color: var(--accent-orange); margin-right: 6px;"></i> Open Risks: <strong>{{ total_vulns }}</strong></div>
+            <div title="Total number of audits completed"><i class="fa-solid fa-clock-rotate-left" style="color: var(--accent-purple); margin-right: 6px;"></i> Total Scans: <strong>{{ total_scans }}</strong></div>
+        </div>
+    </div>
+    <div style="text-align: right;">
+        <button class="btn btn-primary" onclick="openNewScanModal()">
+            <i class="fa-solid fa-arrows-rotate"></i> Re-Scan Network
+        </button>
+    </div>
+</div>
+
+<!-- 4 Stat Metric Cards with Helpful Tooltips -->
+<div class="grid-4">
+    <div class="card stat-card" title="Network devices and computers that responded to ping or port probes">
+        <div class="stat-info">
+            <p>Discovered Assets <i class="fa-solid fa-circle-question" style="font-size: 10px; color: var(--text-muted);"></i></p>
+            <div class="stat-value">{{ total_assets }}</div>
+            <span style="font-size: 11px; color: var(--accent-green);"><i class="fa-solid fa-circle-check"></i> Host inventory live</span>
+        </div>
+        <div class="stat-icon icon-blue">
+            <i class="fa-solid fa-desktop"></i>
+        </div>
+    </div>
+
+    <div class="card stat-card" title="Total number of network ports found listening. Fewer open ports reduces your attack surface.">
+        <div class="stat-info">
+            <p>Attack Surface <i class="fa-solid fa-circle-question" style="font-size: 10px; color: var(--text-muted);"></i></p>
+            <div class="stat-value">{{ total_ports }}</div>
+            <span style="font-size: 11px; color: var(--text-muted);">Open network ports</span>
+        </div>
+        <div class="stat-icon icon-purple">
+            <i class="fa-solid fa-door-open"></i>
+        </div>
+    </div>
+
+    <div class="card stat-card" title="Critical vulnerabilities allow trivial unauthorized access. High risks need prompt attention.">
+        <div class="stat-info">
+            <p>High Priority Risks <i class="fa-solid fa-circle-question" style="font-size: 10px; color: var(--text-muted);"></i></p>
+            <div class="stat-value" style="color: {% if critical_count + high_count > 0 %}var(--accent-red){% else %}var(--accent-green){% endif %};">
+                {{ critical_count + high_count }}
+            </div>
+            <span style="font-size: 11px; color: var(--accent-red);">{{ critical_count }} Critical | {{ high_count }} High</span>
+        </div>
+        <div class="stat-icon icon-red">
+            <i class="fa-solid fa-radiation"></i>
+        </div>
+    </div>
+
+    <div class="card stat-card" title="Shows how many vulnerabilities you have marked as 'Fixed' vs total detected">
+        <div class="stat-info">
+            <p>Remediation Progress <i class="fa-solid fa-circle-question" style="font-size: 10px; color: var(--text-muted);"></i></p>
+            <div class="stat-value" style="color: var(--accent-green);">{{ fixed_count }} / {{ total_vulns + fixed_count }}</div>
+            <span style="font-size: 11px; color: var(--text-muted);">Vulnerabilities resolved</span>
+        </div>
+        <div class="stat-icon icon-green">
+            <i class="fa-solid fa-wrench"></i>
+        </div>
+    </div>
+</div>
+
+<!-- Interactive Charts Row -->
+<div class="grid-2">
+    <!-- Chart 1: Vulnerability Severity Distribution -->
+    <div class="card">
+        <div class="card-header">
+            <div class="card-title">
+                <i class="fa-solid fa-chart-pie" style="color: var(--accent-blue);"></i> Vulnerability Severity Breakdown
+            </div>
+            <span class="badge badge-info">{{ total_vulns }} Total</span>
+        </div>
+        <div style="position: relative; height: 260px;">
+            <canvas id="severityDoughnut"></canvas>
+        </div>
+    </div>
+
+    <!-- Chart 2: Security Trend History -->
+    <div class="card">
+        <div class="card-header">
+            <div class="card-title">
+                <i class="fa-solid fa-chart-line" style="color: var(--accent-green);"></i> Security Health Score Trend
+            </div>
+            <span class="badge badge-success">Recent Scans</span>
+        </div>
+        <div style="position: relative; height: 260px;">
+            <canvas id="healthTrendChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- Bottom Section: High Priority Defensive Recommendations & Recent Scans -->
+<div class="grid-2">
+    <!-- Priority Recommendations Engine -->
+    <div class="card">
+        <div class="card-header">
+            <div class="card-title">
+                <i class="fa-solid fa-lightbulb" style="color: var(--accent-yellow);"></i> Top Defensive Recommendations
+            </div>
+            <a href="{{ url_for('vulnerabilities_page') }}" class="btn btn-secondary btn-sm">View All Risks</a>
+        </div>
+        {% if top_recommendations %}
+            {% for rec in top_recommendations %}
+                <div class="vuln-item" style="border-left: 3px solid {% if rec.severity == 'Critical' %}var(--accent-red){% elif rec.severity == 'High' %}var(--accent-orange){% else %}var(--accent-yellow){% endif %};">
+                    <div class="vuln-header">
+                        <span class="badge badge-{{ rec.severity | lower }}">{{ rec.severity }}</span>
+                        <div class="vuln-title" style="flex:1; margin-left:10px;">{{ rec.title }}</div>
+                        <span style="font-size: 11px; color: var(--text-muted);">{{ rec.ip_address }}:{{ rec.port }}</span>
+                    </div>
+                    <div class="recom-box" style="margin-top: 6px;">
+                        <strong>Action:</strong> {{ rec.recommendation }}
+                    </div>
+                </div>
+            {% endfor %}
+        {% else %}
+            <div style="text-align: center; padding: 40px; color: var(--text-muted);">
+                <i class="fa-solid fa-shield-cat" style="font-size: 32px; color: var(--accent-green); margin-bottom: 12px; display: block;"></i>
+                No high-priority vulnerabilities currently detected. Network is clean or awaiting scan.
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- Recent Scans History -->
+    <div class="card">
+        <div class="card-header">
+            <div class="card-title">
+                <i class="fa-solid fa-clock-rotate-left" style="color: var(--accent-cyan);"></i> Recent Network Scans
+            </div>
+            <a href="{{ url_for('scans_page') }}" class="btn btn-secondary btn-sm">Full History</a>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Target</th>
+                        <th>Profile</th>
+                        <th>Health</th>
+                        <th>Vulns</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if recent_scans %}
+                        {% for s in recent_scans %}
+                            <tr>
+                                <td>
+                                    <strong>{{ s.target }}</strong><br/>
+                                    <span style="font-size: 10px; color: var(--text-muted);">{{ s.start_time or 'Pending' }}</span>
+                                </td>
+                                <td><span class="badge badge-info">{{ s.profile | upper }}</span></td>
+                                <td>
+                                    {% if s.status == 'completed' %}
+                                        <strong style="color: {% if s.health_score >= 75 %}var(--accent-green){% elif s.health_score >= 50 %}var(--accent-yellow){% else %}var(--accent-red){% endif %};">
+                                            {{ s.health_score }}/100
+                                        </strong>
+                                    {% else %}
+                                        <span style="color: var(--text-muted);">-</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <span class="badge badge-critical">{{ s.critical_count }}</span>
+                                    <span class="badge badge-high">{{ s.high_count }}</span>
+                                </td>
+                                <td>
+                                    {% if s.status == 'completed' %}
+                                        <span class="badge badge-success"><i class="fa-solid fa-check"></i> Done</span>
+                                    {% elif s.status == 'running' %}
+                                        <span class="badge badge-info"><i class="fa-solid fa-spinner fa-spin"></i> Running</span>
+                                    {% else %}
+                                        <span class="badge badge-medium">{{ s.status }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <a href="{{ url_for('scan_detail_page', scan_id=s.id) }}" class="btn btn-secondary btn-sm" title="View Results">
+                                        <i class="fa-solid fa-arrow-right"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 30px;">
+                                No scans conducted yet. Click <strong>Launch Scan</strong> above to begin!
+                            </td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // Severity Doughnut Chart
+    const ctxDoughnut = document.getElementById('severityDoughnut').getContext('2d');
+    new Chart(ctxDoughnut, {
+        type: 'doughnut',
+        data: {
+            labels: ['Critical', 'High', 'Medium', 'Low', 'Info'],
+            datasets: [{
+                data: [
+                    {{ critical_count }},
+                    {{ high_count }},
+                    {{ medium_count }},
+                    {{ low_count }},
+                    {{ info_count }}
+                ],
+                backgroundColor: ['#ef4444', '#f97316', '#f59e0b', '#38bdf8', '#6b7280'],
+                borderWidth: 2,
+                borderColor: '#111827'
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: { color: '#9ca3af', font: { family: 'Inter', size: 12 }, padding: 14 }
+                }
+            },
+            cutout: '70%'
+        }
+    });
+
+    // Health Score Trend Line Chart
+    const ctxTrend = document.getElementById('healthTrendChart').getContext('2d');
+    const trendLabels = {{ trend_labels | tojson }};
+    const trendScores = {{ trend_scores | tojson }};
+
+    new Chart(ctxTrend, {
+        type: 'line',
+        data: {
+            labels: trendLabels.length ? trendLabels : ['Baseline'],
+            datasets: [{
+                label: 'Security Health Score',
+                data: trendScores.length ? trendScores : [100],
+                borderColor: '#38bdf8',
+                backgroundColor: 'rgba(56, 189, 248, 0.1)',
+                borderWidth: 3,
+                tension: 0.3,
+                fill: true,
+                pointBackgroundColor: '#38bdf8',
+                pointRadius: 5
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: {
+                    min: 0,
+                    max: 100,
+                    grid: { color: '#374151' },
+                    ticks: { color: '#9ca3af' }
+                },
+                x: {
+                    grid: { display: false },
+                    ticks: { color: '#9ca3af' }
+                }
+            },
+            plugins: {
+                legend: { display: false }
+            }
+        }
+    });
+
+    function toggleScoreExplainer() {
+        const el = document.getElementById('scoreExplainer');
+        el.style.display = (el.style.display === 'none' || el.style.display === '') ? 'block' : 'none';
+    }
+</script>
+{% endblock %}

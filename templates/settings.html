@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+
+{% block title %}Settings &amp; Audit Logs{% endblock %}
+{% block page_title %}System Configuration &amp; Audit Logs{% endblock %}
+{% block page_subtitle %}Manage notifications, safe scanning policies, and access audit records{% endblock %}
+
+{% block content %}
+<div class="grid-2" style="margin-bottom: 28px;">
+    <!-- SMTP Notification Settings -->
+    <div class="card">
+        <div class="card-header">
+            <div class="card-title">
+                <i class="fa-solid fa-envelope" style="color: var(--accent-blue);"></i> SMTP Email Notifications
+            </div>
+            <span class="badge badge-info">Automated Alerts</span>
+        </div>
+        <form action="{{ url_for('save_smtp_settings_route') }}" method="POST">
+            <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 12px;">
+                <div class="form-group">
+                    <label class="form-label">SMTP Host / Server</label>
+                    <input type="text" name="smtp_server" class="form-control" value="{{ settings.smtp_server }}" placeholder="smtp.gmail.com">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Port</label>
+                    <input type="number" name="smtp_port" class="form-control" value="{{ settings.smtp_port }}" placeholder="587">
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                <div class="form-group">
+                    <label class="form-label">SMTP Username</label>
+                    <input type="text" name="smtp_username" class="form-control" value="{{ settings.smtp_username }}" placeholder="user@gmail.com">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">SMTP Password</label>
+                    <input type="password" name="smtp_password" class="form-control" value="{{ settings.smtp_password }}" placeholder="App-specific password">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Sender Email Address</label>
+                <input type="email" name="smtp_sender" class="form-control" value="{{ settings.smtp_sender }}" placeholder="alerts@securenetx.local">
+            </div>
+
+            <div style="margin-bottom: 18px; font-size: 13px;">
+                <label style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px; cursor: pointer;">
+                    <input type="checkbox" name="alert_on_critical" value="true" {% if settings.alert_on_critical == 'true' %}checked{% endif %}>
+                    <span>Send immediate email alert when Critical or High risks are detected</span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                    <input type="checkbox" name="alert_on_completion" value="true" {% if settings.alert_on_completion == 'true' %}checked{% endif %}>
+                    <span>Send report summary on all scan completions</span>
+                </label>
+            </div>
+
+            <div style="display: flex; gap: 10px;">
+                <button type="submit" class="btn btn-primary" style="flex: 1;">
+                    <i class="fa-solid fa-floppy-disk"></i> Save SMTP Settings
+                </button>
+            </div>
+        </form>
+
+        <form action="{{ url_for('send_test_email_route') }}" method="POST" style="margin-top: 14px; border-top: 1px solid var(--border-color); padding-top: 14px;">
+            <div style="display: flex; gap: 10px;">
+                <input type="email" name="test_recipient" class="form-control" placeholder="Recipient email for test..." required style="flex: 2;">
+                <button type="submit" class="btn btn-secondary btn-sm" style="flex: 1;">
+                    <i class="fa-solid fa-paper-plane"></i> Send Test
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Scanning Policies & Hardening Controls -->
+    <div class="card">
+        <div class="card-header">
+            <div class="card-title">
+                <i class="fa-solid fa-sliders" style="color: var(--accent-green);"></i> Safe Scanning &amp; Engine Controls
+            </div>
+            <span class="badge badge-success">Non-Destructive</span>
+        </div>
+        <form action="{{ url_for('save_scanner_settings_route') }}" method="POST">
+            <div class="form-group">
+                <label class="form-label">Safe Scan Mode</label>
+                <select name="safe_scan_mode" class="form-control">
+                    <option value="true" {% if settings.safe_scan_mode == 'true' %}selected{% endif %}>Enabled (Strict non-destructive, rate-limited sockets)</option>
+                    <option value="false" {% if settings.safe_scan_mode == 'false' %}selected{% endif %}>Fast Lab Mode (Aggressive concurrency)</option>
+                </select>
+                <small style="color: var(--text-muted); font-size: 11px;">Safe Scan mode avoids excessive packet bursts and prevents network interference.</small>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                <div class="form-group">
+                    <label class="form-label">Max Concurrency Threads</label>
+                    <input type="number" name="max_threads" class="form-control" value="{{ settings.max_threads }}" min="5" max="100">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Socket Timeout (Seconds)</label>
+                    <input type="text" name="socket_timeout" class="form-control" value="{{ settings.socket_timeout }}">
+                </div>
+            </div>
+
+            <div style="background: rgba(16, 185, 129, 0.08); border-left: 3px solid var(--accent-green); padding: 12px; border-radius: 4px; font-size: 12px; color: var(--text-secondary); margin-bottom: 20px;">
+                <strong style="color: var(--text-primary);"><i class="fa-solid fa-shield-halved" style="color: var(--accent-green);"></i> Ethical Security Compliance:</strong>
+                SecureNetX strictly implements passive reconnaissance, banner grabbing, and standard TCP 3-way handshake probing without executing exploit payloads or brute-force logins.
+            </div>
+
+            <button type="submit" class="btn btn-primary" style="width: 100%;">
+                <i class="fa-solid fa-check"></i> Update Engine Parameters
+            </button>
+        </form>
+    </div>
+</div>
+
+<!-- Security Audit Logs Table -->
+<div class="card">
+    <div class="card-header" style="flex-wrap: wrap; gap: 12px;">
+        <div class="card-title">
+            <i class="fa-solid fa-clipboard-list" style="color: var(--accent-purple);"></i> Security Audit Logs (Recent 50 Events)
+        </div>
+        <div style="display: flex; align-items: center; gap: 12px;">
+            <div class="search-input-wrapper" style="max-width: 240px;">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="auditSearchInput" class="form-control" placeholder="Filter audit trail..." onkeyup="filterAuditLogs()" style="padding: 6px 10px 6px 30px; font-size: 12px;">
+            </div>
+            <span class="badge badge-info" id="auditCount">{{ audit_logs | length }} Records</span>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="data-table" id="auditTable">
+            <thead>
+                <tr>
+                    <th>Timestamp</th>
+                    <th>User</th>
+                    <th>Action</th>
+                    <th>Details</th>
+                    <th>Client IP</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if audit_logs %}
+                    {% for log in audit_logs %}
+                        <tr>
+                            <td style="font-size: 11px; color: var(--text-muted); white-space: nowrap;">{{ log.timestamp }}</td>
+                            <td><strong style="color: var(--accent-blue);">{{ log.user }}</strong></td>
+                            <td><span class="badge badge-info">{{ log.action }}</span></td>
+                            <td style="font-size: 12px; color: var(--text-secondary);">{{ log.details }}</td>
+                            <td style="font-family: var(--font-mono); font-size: 11px;">{{ log.ip_address }}</td>
+                        </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 30px;">
+                            No audit log events recorded yet.
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    function filterAuditLogs() {
+        const q = document.getElementById('auditSearchInput').value.toLowerCase().trim();
+        const rows = document.querySelectorAll('#auditTable tbody tr');
+        let count = 0;
+        rows.forEach(r => {
+            const match = r.innerText.toLowerCase().includes(q);
+            r.style.display = match ? '' : 'none';
+            if (match) count++;
+        });
+        const badge = document.getElementById('auditCount');
+        if (badge) badge.innerText = count + ' Records';
+    }
+</script>
+{% endblock %}
